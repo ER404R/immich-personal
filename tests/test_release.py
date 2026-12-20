@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -130,6 +131,47 @@ class PublicationTest(unittest.TestCase):
             release.publish_release(SimpleNamespace())
 
         run.assert_not_called()
+
+
+class ValidationReuseTest(unittest.TestCase):
+    def test_requires_the_matching_artifact_from_the_successful_run_attempt(self):
+        repository = "owner/personal"
+        merge = "a" * 40
+        head = "b" * 40
+        validation = "android-validation-tree-inputs"
+        pull = {
+            "number": 1,
+            "merge_commit_sha": merge,
+            "merged_at": "2026-12-20",
+            "base": {"ref": "main"},
+            "head": {"sha": head},
+        }
+        run = {"id": 12, "run_attempt": 2, "html_url": "https://example.com/runs/12"}
+        cases = [
+            (f"{validation}-2", False, True),
+            (f"{validation}-1", False, False),
+            ("android-validation-other-tree-inputs-2", False, False),
+            ("android-validation-tree-other-inputs-2", False, False),
+            (f"{validation}-2", True, False),
+        ]
+        for name, expired, expected in cases:
+            with self.subTest(name=name, expired=expired), patch.object(
+                release,
+                "capture",
+                side_effect=[
+                    json.dumps([pull]),
+                    json.dumps({"workflow_runs": [run]}),
+                    json.dumps({"artifacts": [{"name": name, "expired": expired}]}),
+                ],
+            ) as capture:
+                self.assertEqual(release.reuse_pr_validation(repository, merge, validation), expected)
+                self.assertIn(f"event=pull_request&status=success&head_sha={head}", capture.call_args_list[1].args[-1])
+
+    def test_direct_push_or_unavailable_metadata_runs_validation(self):
+        for response in ("[]", subprocess.CalledProcessError(1, ["gh", "api"])):
+            with self.subTest(response=response), patch.object(release, "capture", side_effect=[response]) as capture:
+                self.assertFalse(release.reuse_pr_validation("owner/personal", "a" * 40, "validation"))
+                capture.assert_called_once()
 
 
 class PatchApplicationTest(unittest.TestCase):
