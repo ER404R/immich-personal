@@ -86,6 +86,10 @@ jobs:
           mise //mobile:install:ci
           mise //mobile:codegen
 
+      - name: Fetch native test fixtures
+        working-directory: .immich
+        run: git submodule update --init --depth 1 -- e2e/test-assets
+
       - name: Check and test Immich
         working-directory: .immich
         run: |
