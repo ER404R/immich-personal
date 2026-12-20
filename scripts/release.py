@@ -127,9 +127,36 @@ def plan(publish):
     version = fork_version(tag)
     inputs = build_inputs(tag, sha)
     reason = skip_reason(releases(os.environ["GITHUB_REPOSITORY"]), version, inputs) if publish else None
+    tree = capture("git", "rev-parse", "HEAD^{tree}").strip()
+    validation = f"android-validation-{tree}-{inputs}"
+    reused = os.environ.get("GITHUB_EVENT_NAME") == "push" and reuse_pr_validation(
+        os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_SHA"], validation
+    )
     print(reason or f"Preparing {version} from {UPSTREAM} {tag} ({sha})", flush=True)
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
         print(f"tag={tag}\nsha={sha}\nversion={version}\ninputs={inputs}\nbuild={str(reason is None).lower()}", file=output)
+        print(f"validation={validation}\nreused={str(reused).lower()}", file=output)
+
+
+def reuse_pr_validation(repository, commit, validation):
+    endpoint = f"repos/{repository}"
+    try:
+        pulls = json.loads(capture("gh", "api", f"{endpoint}/commits/{commit}/pulls"))
+        for pull in pulls:
+            if pull["merge_commit_sha"] != commit or not pull["merged_at"] or pull["base"]["ref"] != "main":
+                continue
+            head = pull["head"]["sha"]
+            query = f"event=pull_request&status=success&head_sha={head}&per_page=10"
+            runs = json.loads(capture("gh", "api", f"{endpoint}/actions/workflows/fork-android.yml/runs?{query}"))
+            for run in runs["workflow_runs"]:
+                name = f"{validation}-{run['run_attempt']}"
+                artifacts = json.loads(capture("gh", "api", f"{endpoint}/actions/runs/{run['id']}/artifacts?name={name}"))
+                if any(artifact["name"] == name and not artifact["expired"] for artifact in artifacts["artifacts"]):
+                    print(f"Reusing Android validation from PR #{pull['number']} ({run['html_url']})", flush=True)
+                    return True
+    except (subprocess.CalledProcessError, ValueError):
+        print("Could not verify prior Android validation. Running all checks.", flush=True)
+    return False
 
 
 def publish_release(args):

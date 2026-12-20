@@ -24,6 +24,10 @@ concurrency:
 jobs:
   resolve:
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
     outputs:
       tag: ${{ steps.upstream.outputs.tag }}
       sha: ${{ steps.upstream.outputs.sha }}
@@ -31,6 +35,8 @@ jobs:
       inputs: ${{ steps.upstream.outputs.inputs }}
       build: ${{ steps.upstream.outputs.build }}
       publish: ${{ steps.mode.outputs.publish }}
+      validation: ${{ steps.upstream.outputs.validation }}
+      reused: ${{ steps.upstream.outputs.reused }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -73,6 +79,7 @@ jobs:
           working_directory: ./.immich/mobile
 
       - name: Validate workflow and release logic
+        if: needs.resolve.outputs.reused != 'true'
         run: |
           mise //:lint
           mise //:test
@@ -87,10 +94,12 @@ jobs:
           mise //mobile:codegen
 
       - name: Fetch native test fixtures
+        if: needs.resolve.outputs.reused != 'true'
         working-directory: .immich
         run: git submodule update --init --depth 1 -- e2e/test-assets
 
       - name: Check and test Immich
+        if: needs.resolve.outputs.reused != 'true'
         working-directory: .immich
         run: |
           mise //mobile:analyze:dart
@@ -102,6 +111,21 @@ jobs:
         if: needs.resolve.outputs.publish != 'true'
         working-directory: .immich
         run: mise //mobile:build:android
+
+      - name: Record successful PR validation
+        if: github.event_name == 'pull_request'
+        env:
+          VALIDATION: ${{ needs.resolve.outputs.validation }}
+        run: printf '%s\n' "$VALIDATION" > "$RUNNER_TEMP/android-validation.txt"
+
+      - name: Upload PR validation record
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ needs.resolve.outputs.validation }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/android-validation.txt
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Set fork version
         if: needs.resolve.outputs.publish == 'true'

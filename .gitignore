@@ -1,4 +1,5 @@
 /.immich/
 /.immich.*/
 /.fork-private/
+/scripts/start-codex-agent.sh
 __pycache__/
