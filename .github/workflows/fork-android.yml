@@ -67,7 +67,7 @@ jobs:
         run: bash scripts/prepare-source.sh "$UPSTREAM_SHA"
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3
         with:
           github_token: ${{ github.token }}
           working_directory: ./.immich/mobile
@@ -85,6 +85,10 @@ jobs:
         run: |
           mise //mobile:install:ci
           mise //mobile:codegen
+
+      - name: Fetch native test fixtures
+        working-directory: .immich
+        run: git submodule update --init --depth 1 -- e2e/test-assets
 
       - name: Check and test Immich
         working-directory: .immich
