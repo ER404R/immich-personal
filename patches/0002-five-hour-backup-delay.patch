@@ -1,8 +1,8 @@
 diff --git a/i18n/en.json b/i18n/en.json
-index d598a48b8328e24d218d66eb2efe0a40c4d62b3f..ba5b64805bafab3669f77e4c5fc3448ecbb4d2ab 100644
+index 06c1460f3d2296e31189b81de328cc0b2a349651..9c1fbcb9e7c1d59d2d9b2b908edecff01bcccf93 100644
 --- a/i18n/en.json
 +++ b/i18n/en.json
-@@ -2028,6 +2028,7 @@
+@@ -2056,6 +2056,7 @@
    "setting_image_viewer_original_title": "Load original image",
    "setting_languages_apply": "Apply",
    "setting_languages_subtitle": "Change the app's language",
@@ -27,7 +27,7 @@ index 450113e5b0dfc25eee14d6ef63aeb155395074ff..c6faa3ec87675c9ed8713fd31e248356
          SHARED_PREF_REQUIRE_CHARGING_KEY,
          DEFAULT_REQUIRE_CHARGING
 diff --git a/mobile/lib/widgets/settings/backup_settings/backup_settings.dart b/mobile/lib/widgets/settings/backup_settings/backup_settings.dart
-index b6a1ce4ca5d1683e6b0dd88e67fb3cb209319d26..24831e20d01fe705a78bafec9cb6c4fe1a9407e0 100644
+index ff86eac1803cba508334048e60cafcfc455c6d30..f874bbdfb97943f9500c9d877b0547af2abef5d1 100644
 --- a/mobile/lib/widgets/settings/backup_settings/backup_settings.dart
 +++ b/mobile/lib/widgets/settings/backup_settings/backup_settings.dart
 @@ -230,10 +230,11 @@ class _BackupOnlyWhenChargingButton extends ConsumerWidget {
@@ -59,11 +59,9 @@ index b6a1ce4ca5d1683e6b0dd88e67fb3cb209319d26..24831e20d01fe705a78bafec9cb6c4fe
      _ => context.t.setting_notifications_notify_minutes(count: 10),
    };
  
-@@ -276,10 +279,11 @@ class _BackupDelaySlider extends ConsumerWidget {
-           onChangeEnd: (double v) async {
-             final seconds = backupDelayToSeconds(v.toInt());
+@@ -279,9 +282,9 @@ class _BackupDelaySlider extends ConsumerWidget {
              await ref.read(settingsProvider).write(SettingsKey.backupTriggerDelay, seconds);
-+            await ref.read(backgroundWorkerFgServiceProvider).configure(minimumDelaySeconds: seconds);
+             await fgService.configure(minimumDelaySeconds: seconds);
            },
 -          max: 3.0,
 +          max: 4.0,
